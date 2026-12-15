@@ -18,9 +18,6 @@ import notificationRoutes from './Routes/notificationRoutes.js';
 // Load environment variables
 dotenv.config();
 
-// Connect to database
-connectDB();
-
 const app = express();
 
 // Middleware
@@ -32,6 +29,32 @@ app.use((req, res, next) => {
   const bodyKeys = Buffer.isBuffer(req.body) ? [] : Object.keys(req.body || {}).filter((key) => !/token|password|card|secret/i.test(key));
   console.log(`${req.method} ${req.url}`, bodyKeys);
   next();
+});
+
+// Keep health endpoints available while reporting database failures to API callers.
+app.get('/', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    message: 'Appointment backend is running',
+    health: '/health',
+  });
+});
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', message: 'Server is running' });
+});
+
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    console.error('Database connection failed:', err.message);
+    res.status(503).json({
+      status: 'error',
+      message: 'Database is unavailable. Check the DATABASE environment variable and MongoDB Atlas network/DNS settings.',
+    });
+  }
 });
 
 // Routes
@@ -47,18 +70,5 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/prescriptions', prescriptionRoutes);
-
-// Basic health check route
-app.get('/', (req, res) => {
-  res.status(200).json({
-    status: 'ok',
-    message: 'Appointment backend is running',
-    health: '/health',
-  });
-});
-
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok', message: 'Server is running' });
-});
 
 export default app;
