@@ -49,6 +49,14 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/prescriptions', prescriptionRoutes);
 
 // Basic health check route
+app.get('/', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    message: 'Appointment backend is running',
+    health: '/health',
+  });
+});
+
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Server is running' });
 });
