@@ -1,0 +1,56 @@
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import connectDB from './Config/db.js';
+import authRoutes from './Routes/authRoutes.js';
+import doctorRoutes from './Routes/doctorRoutes.js';
+import uploadRoutes from './Routes/uploadRoutes.js';
+import categoryRoutes from './Routes/categoryRoutes.js';
+import favoriteRoutes from './Routes/favoriteRoutes.js';
+import appointmentRoutes from './Routes/appointmentRoutes.js';
+import reviewRoutes from './Routes/reviewRoutes.js';
+import adminRoutes from './Routes/adminRoutes.js';
+import chatRoutes from './Routes/chatRoutes.js';
+import prescriptionRoutes from './Routes/prescriptionRoutes.js';
+import paymentRoutes, { stripeWebhook } from './Routes/paymentRoutes.js';
+import notificationRoutes from './Routes/notificationRoutes.js';
+
+// Load environment variables
+dotenv.config();
+
+// Connect to database
+connectDB();
+
+const app = express();
+
+// Middleware
+app.use(cors());
+app.post('/api/payment/webhook', express.raw({ type: 'application/json' }), stripeWebhook);
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use((req, res, next) => {
+  const bodyKeys = Buffer.isBuffer(req.body) ? [] : Object.keys(req.body || {}).filter((key) => !/token|password|card|secret/i.test(key));
+  console.log(`${req.method} ${req.url}`, bodyKeys);
+  next();
+});
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/payment', paymentRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/doctor', doctorRoutes);
+app.use('/api/upload', uploadRoutes);
+app.use('/api/category', categoryRoutes);
+app.use('/api/favorites', favoriteRoutes);
+app.use('/api/appointments', appointmentRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/prescriptions', prescriptionRoutes);
+
+// Basic health check route
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', message: 'Server is running' });
+});
+
+export default app;
