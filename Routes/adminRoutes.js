@@ -2,9 +2,11 @@ import express from 'express';
 import {
   getAdminDashboard,
   getAllUsers,
+  getUserById,
   deleteUser,
   verifyDoctor,
   getAllAppointments,
+  getAppointmentById,
   getDoctorDocuments,
   createCategory,
   updateCategory,
@@ -19,9 +21,11 @@ router.use(protect, restrictTo('admin'));
 
 router.get('/dashboard', getAdminDashboard);
 router.get('/users', getAllUsers);
+router.get('/users/:id', getUserById);
 router.delete('/users/:id', deleteUser);
 router.patch('/verify-doctor/:id', verifyDoctor);
 router.get('/appointments', getAllAppointments);
+router.get('/appointments/:id', getAppointmentById);
 router.post('/categories', createCategory);
 router.put('/categories/:id', updateCategory);
 router.delete('/categories/:id', deleteCategory);

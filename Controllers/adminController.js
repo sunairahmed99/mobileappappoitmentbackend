@@ -3,6 +3,7 @@ import Appointment from '../Models/appointmentModel.js';
 import Review from '../Models/reviewModel.js';
 import Category from '../Models/categoryModel.js';
 import Document from '../Models/documentModel.js';
+import mongoose from 'mongoose';
 
 // @desc    Get admin dashboard stats
 // @route   GET /api/admin/dashboard
@@ -26,7 +27,7 @@ export const getAdminDashboard = async (req, res) => {
 
     // Recent users (last 10)
     const recentUsers = await User.find()
-      .select('-password')
+      .select('name email phone role avatar speciality hospital description verificationStatus isVerified createdAt')
       .sort({ createdAt: -1 })
       .limit(10);
 
@@ -64,7 +65,7 @@ export const getAllUsers = async (req, res) => {
     }
 
     const users = await User.find(filter)
-      .select('-password')
+      .select('name email phone role avatar speciality hospital description verificationStatus isVerified createdAt')
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -74,6 +75,29 @@ export const getAllUsers = async (req, res) => {
   } catch (err) {
     console.error('GetAllUsers Error:', err.message);
     res.status(500).json({ success: false, message: 'Server error: ' + err.message });
+  }
+};
+
+// @desc    Get one user's safe profile fields (admin only)
+// @route   GET /api/admin/users/:id
+// @access  Private (admin only)
+export const getUserById = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+
+    const user = await User.findById(req.params.id)
+      .select('name email phone role avatar speciality hospital description verificationStatus isVerified createdAt');
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    return res.status(200).json({ success: true, user });
+  } catch (err) {
+    console.error('GetUserById Error:', err.message);
+    return res.status(500).json({ success: false, message: 'Unable to load user profile' });
   }
 };
 
@@ -140,8 +164,9 @@ export const verifyDoctor = async (req, res) => {
 export const getAllAppointments = async (req, res) => {
   try {
     const appointments = await Appointment.find()
-      .populate('patient', 'name email phone avatar createdAt')
-      .populate('doctor', 'name email phone speciality avatar hospital description verificationStatus createdAt')
+      .select('patient doctor date time type fee status createdAt')
+      .populate('patient', 'name avatar')
+      .populate('doctor', 'name speciality avatar')
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -151,6 +176,31 @@ export const getAllAppointments = async (req, res) => {
   } catch (err) {
     console.error('GetAllAppointments Error:', err.message);
     res.status(500).json({ success: false, message: 'Server error: ' + err.message });
+  }
+};
+
+// @desc    Get one appointment's safe admin details
+// @route   GET /api/admin/appointments/:id
+// @access  Private (admin only)
+export const getAppointmentById = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid appointment ID' });
+    }
+
+    const appointment = await Appointment.findById(req.params.id)
+      .select('patient doctor date time type fee status reports createdAt')
+      .populate('patient', 'name avatar')
+      .populate('doctor', 'name speciality avatar');
+
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+
+    return res.status(200).json({ success: true, appointment });
+  } catch (err) {
+    console.error('GetAppointmentById Error:', err.message);
+    return res.status(500).json({ success: false, message: 'Unable to load appointment' });
   }
 };
 
