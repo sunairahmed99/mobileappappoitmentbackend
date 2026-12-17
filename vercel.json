@@ -1,16 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
-  "builds": [
-    {
-      "src": "app.js",
-      "use": "@vercel/node"
+  "framework": null,
+  "functions": {
+    "api/server.js": {
+      "maxDuration": 300
     }
-  ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "app.js"
-    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/server" }
   ]
 }

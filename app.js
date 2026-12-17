@@ -1,9 +1,7 @@
 import express from 'express';
-import http from 'http';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import connectDB from './Config/db.js';
-import { setupSocket } from './socket.js';
 import authRoutes from './Routes/authRoutes.js';
 import doctorRoutes from './Routes/doctorRoutes.js';
 import uploadRoutes from './Routes/uploadRoutes.js';
@@ -21,11 +19,6 @@ import notificationRoutes from './Routes/notificationRoutes.js';
 dotenv.config();
 
 const app = express();
-const server = http.createServer(app);
-
-// Attach Socket.IO to the same HTTP server used by the standalone server.
-// This initializes the socket handler when this module is imported.
-setupSocket(server);
 
 // Middleware
 app.use(cors());
@@ -78,5 +71,4 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/prescriptions', prescriptionRoutes);
 
-export { app, server };
 export default app;
