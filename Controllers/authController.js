@@ -99,23 +99,18 @@ export const register = async (req, res) => {
 
     await user.save();
 
-    // Also log the code to server console (fallback if email fails)
-    console.log(`📧 Verification code for ${email}: ${verificationCode} (expires in 10 min)`);
-
-    // Send verification email
     try {
       await sendVerificationEmail(email, verificationCode);
-      console.log(`✅ Verification email sent successfully to ${email}`);
     } catch (mailErr) {
-      console.error('❌ Email sending failed:', mailErr.message);
-      console.error('   Full error:', mailErr);
+      console.error('Registration verification email failed:', mailErr.message);
+      return res.status(503).json({
+        success: false,
+        message: 'Registration was created, but the verification email could not be sent. Please use Resend Code to try again.',
+      });
     }
-
-    // Always return code in response for development (email may go to spam)
     res.status(201).json({
       success: true,
       message: `Registration successful! A 6-digit verification code has been sent to your email.`,
-      verificationCode, // always send code so frontend can show if needed
       email,
     });
   } catch (err) {
@@ -191,9 +186,13 @@ export const login = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please provide email and password' });
     }
 
-    // Find user by email and role (if role is provided)
+    // Give admin accounts priority on the patient login path so admin users
+    // can complete the existing 2FA flow without a separate role selector.
     let user = null;
-    if (role) {
+    if (role === 'patient') {
+      user = await User.findOne({ email, role: 'admin' });
+      if (!user) user = await User.findOne({ email, role: 'patient' });
+    } else if (role) {
       user = await User.findOne({ email, role });
     } else {
       user = await User.findOne({ email });
@@ -209,7 +208,9 @@ export const login = async (req, res) => {
       // If it exists with a different role, notify the user
       return res.status(401).json({ 
         success: false, 
-        message: `Account is registered as a ${anyUserWithEmail.role}. Please select the correct role above.` 
+        message: role === 'doctor'
+          ? 'Doctor account is not registered with this email. This email belongs to a patient account.'
+          : `Account is registered as a ${anyUserWithEmail.role}. Please select the correct role above.`
       });
     }
 
@@ -498,14 +499,13 @@ export const testEmail = async (req, res) => {
   }
 
   const testCode = Math.floor(100000 + Math.random() * 900000).toString();
-  console.log(`📧 TEST EMAIL - Verification code for ${email}: ${testCode}`);
 
   try {
     await sendVerificationEmail(email, testCode);
     console.log(`✅ Test email sent successfully to ${email}`);
     res.status(200).json({
       success: true,
-      message: `Test email sent to ${email}. Check your inbox (and spam folder). Code in server console: ${testCode}`,
+      message: `Test email sent to ${email}. Check your inbox and spam folder.`,
     });
   } catch (err) {
     console.error('❌ Test email failed:', err.message);
@@ -537,8 +537,6 @@ export const resendVerification = async (req, res) => {
     user.verificationCodeExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
     await user.save();
 
-    console.log(`📧 Resent verification code for ${email}: ${verificationCode}`);
-
     try {
       await sendVerificationEmail(email, verificationCode);
       console.log(`✅ Verification email resent successfully to ${email}`);
@@ -547,13 +545,13 @@ export const resendVerification = async (req, res) => {
         message: 'A new verification code has been sent to your email.',
       });
     } catch (mailErr) {
-      console.error('❌ Resend email failed:', mailErr.message);
-      console.error('   Full error:', mailErr);
-      res.status(200).json({
-        success: true,
-        message: `Your verification code is: ${verificationCode}`,
-        verificationCode,
-        email,
+      console.error('Resend verification email failed:', mailErr.message);
+      user.verificationCode = null;
+      user.verificationCodeExpires = null;
+      await user.save();
+      return res.status(503).json({
+        success: false,
+        message: 'Could not send the verification email. Please try again.',
       });
     }
   } catch (err) {
