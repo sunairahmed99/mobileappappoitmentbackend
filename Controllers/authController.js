@@ -243,12 +243,18 @@ export const login = async (req, res) => {
       user.twoFactorCodeExpires = twoFactorCodeExpires;
       await user.save();
 
-      // Send 2FA code via email (non-blocking - don't hold up login)
-      console.log(`📧 2FA code for ${email}: ${twoFactorCode}`);
-      sendTwoFactorCode(email, twoFactorCode).catch(err => {
-        console.error('2FA email sending failed (non-blocking):', err.message);
-      });
-
+      try {
+        await sendTwoFactorCode(user.email, twoFactorCode);
+      } catch (emailError) {
+        console.error('2FA email sending failed:', emailError.message);
+        user.twoFactorCode = null;
+        user.twoFactorCodeExpires = null;
+        await user.save();
+        return res.status(503).json({
+          success: false,
+          message: 'Could not send the verification email. Check the mail server configuration and try again.',
+        });
+      }
       return res.status(200).json({
         success: true,
         requires2FA: true,
