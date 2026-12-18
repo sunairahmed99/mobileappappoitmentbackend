@@ -1,10 +1,11 @@
 import http from 'node:http';
 import app from '../app.js';
 import { setupSocket } from '../socket.js';
+import connectDB from '../Config/db.js';
 
-// Vercel invokes this exported HTTP server. Attaching Socket.IO here allows
-// the /socket.io path to be handled by the same server as the Express API.
+// Socket.IO is attached to the Vercel function server. WebSocket transport
+// avoids Engine.IO polling sessions, which are not sticky across invocations.
 const server = http.createServer(app);
-setupSocket(server);
+setupSocket(server, { beforeAuthenticate: connectDB });
 
 export default server;

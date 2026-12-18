@@ -7,7 +7,7 @@ let io;
 
 const onlineUsers = new Map(); // userId -> Set<socketId>
 
-export const setupSocket = (server) => {
+export const setupSocket = (server, { beforeAuthenticate } = {}) => {
   io = new Server(server, {
     cors: {
       origin: '*',
@@ -17,6 +17,18 @@ export const setupSocket = (server) => {
 
   // Authentication middleware
   io.use((socket, next) => {
+    try {
+      if (beforeAuthenticate) {
+        Promise.resolve(beforeAuthenticate()).then(() => authenticateSocket(socket, next)).catch(() => next(new Error('Service unavailable')));
+        return;
+      }
+      authenticateSocket(socket, next);
+    } catch (err) {
+      next(new Error('Invalid token'));
+    }
+  });
+
+  const authenticateSocket = (socket, next) => {
     try {
       const token = socket.handshake.auth?.token || socket.handshake.query?.token;
       if (!token) {
@@ -30,7 +42,7 @@ export const setupSocket = (server) => {
     } catch (err) {
       next(new Error('Invalid token'));
     }
-  });
+  };
 
   io.on('connection', (socket) => {
     const userId = socket.userId;
